@@ -247,7 +247,15 @@ h3{margin:0 0 6px;font:700 17px Georgia,serif}.empty{color:var(--mut);padding:18
 <label for="pyd">Date</label><input id="pyd" type="date"><label for="pyn">What was it for? (optional)</label><input id="pyn" autocomplete="off" placeholder="e.g. 2 litres of perfume oil on credit">
 <button class="btn" id="pysv">Save bill</button></div>
 <div class="card"><label for="pyf" style="margin-top:0">Show</label><select id="pyf"><option value="open">Still owing</option><option value="paid">Fully paid</option><option value="all">All bills</option></select></div>
-<div id="pyv"></div></section>
+<div id="pyv"></div>
+<div class="card"><h3>📥 Supplier deposits</h3><p style="color:var(--mut);margin:0;font-size:14px">Money you have paid for goods that have not arrived yet.</p><div id="dpv"></div></div>
+<div class="card"><h3>Record a new deposit</h3>
+<label for="dps" style="margin-top:0">Supplier</label><input id="dps" list="pysl" autocomplete="off">
+<label for="dpa">Amount paid (₦)</label><input id="dpa" type="number" inputmode="decimal" min="0" step="any">
+<label for="dpd">Date</label><input id="dpd" type="date">
+<label for="dpf">Paid from</label><select id="dpf"><option value="acct">Business account</option><option value="cash">Business cash</option><option value="own">My own money (business owes me)</option></select>
+<button class="btn" id="dpsv">Save deposit</button></div>
+<div class="card"><details><summary><b>Already saved it as an expense? Mark it here</b></summary><div id="dpo"></div></details></div></section>
 <section id="bsh" class="hide"><div id="bsv"></div><button class="ghost" id="bscp" style="width:100%;margin-top:12px">Copy balance sheet</button></section>
 <section id="cst" class="hide"></section>
 <section id="fup" class="hide"><div class="grid" id="fus"></div>
@@ -1078,7 +1086,7 @@ function insR(){if(!$('#ins'))return;const t=today();let lo=[],rp=[],ex=[],att,p
  const sups=[...new Set(UP.map(u=>u.sup).filter(Boolean))],pl=UP.slice().sort((a,b)=>b.id-a.id);
  pur=det('🚚 Supplier purchases',`<label for="usp">Supplier</label><input id="usp" list="usl" placeholder="e.g. Mile 12 market"><datalist id="usl">${sups.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
   <div id="ulines"></div><button class="ghost" id="uadd" style="margin-top:6px">➕ Add another item</button><div class="row" style="margin-top:8px"><div><label for="udt">Date</label><input id="udt" type="date" value="${t}"></div></div>
-  <label for="upf">Paid from</label><select id="upf"><option value="acct">Business account</option><option value="cash">Business cash</option><option value="own">My own money (business owes me)</option><option value="">Not paid yet (I owe the supplier)</option></select><div id="utot" style="margin:8px 0"></div><button class="btn" id="usv" style="margin-top:10px">Save purchase and add to stock</button><h4 style="margin:14px 0 4px">Recent purchases</h4>`+
+  <label for="upf">Paid from</label><select id="upf"><option value="acct">Business account</option><option value="cash">Business cash</option><option value="own">My own money (business owes me)</option><option value="">Not paid yet (I owe the supplier)</option><option value="dep">Supplier deposit (already paid)</option></select><div id="utot" style="margin:8px 0"></div><button class="btn" id="usv" style="margin-top:10px">Save purchase and add to stock</button><h4 style="margin:14px 0 4px">Recent purchases</h4>`+
   (pl.length?pl.slice(0,25).map(u=>{const pv=pl.find(x=>x.id<u.id&&x.p===u.p&&x.l===u.l),ch=pv?Math.round((u.c-pv.c)/pv.c*100):0;return row(esc(u.p+' '+u.l),`${fd(u.d)}${u.sup?' • '+esc(u.sup):''} • ${u.q} × ${N(u.c)}`,(ch?`<span class="${ch>0?'owe':''}" style="${ch<0?'color:var(--g)':''}">${ch>0?'▲':'▼'} ${Math.abs(ch)}%</span><br>`:'')+N(u.q*u.c))+`<button class="ghost" data-ud="${u.id}" style="margin:0 0 6px">Remove record</button>`}).join(''):'<div class="empty">No purchases recorded yet.</div>'));}catch(e){pur=bad('🚚 Supplier purchases',e)}
  /* trends */
  try{
@@ -1116,14 +1124,17 @@ $('#ins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  if(b.id==='uadd'){PBL.push({p:'0',s:'0',q:'',c:'',ex:''});return uLines()}
  if(d.ur!=null){PBL.splice(+d.ur,1);uLines();return uTot()}
  if(d.rp){const[i,j]=d.rp.split('-'),v=P[i].v[j];v.pr=sugPrice(v);sv('pfm_prods',P);dirty=1;toast('Price updated');return insR()}
- if(d.ud){const u=UP.find(x=>x.id==d.ud),key=u&&(u.bid||u.id),xe=X.find(x=>x.pu==key);if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to remove'+(xe?' (its share of the expense goes too)':'')+' (stock stays as is)';return}UP=UP.filter(x=>x.id!=d.ud);sv('pfm_purch',UP);if(xe){xe.a=r2(xe.a-u.q*u.c);if(xe.a<=0.009)X=X.filter(x=>x!==xe);sv('pfm_exp',X)}const bl=PY.find(x=>x.pu==key);if(bl){bl.a=r2(bl.a-u.q*u.c);if(bl.a<=0.009&&!(bl.pay||[]).length)PY=PY.filter(x=>x!==bl);sv('pfm_pay',PY)}return insR()}
+ if(d.ud){const u=UP.find(x=>x.id==d.ud),key=u&&(u.bid||u.id),xe=X.find(x=>x.pu==key);if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to remove'+(xe?' (its share of the expense goes too)':'')+' (stock stays as is)';return}UP=UP.filter(x=>x.id!=d.ud);sv('pfm_purch',UP);if(u.dp){u.dp.forEach(([i,a])=>{const x=X.find(y=>y.id==i);if(x)x.gr=Math.max(0,r2((x.gr||0)-a))});sv('pfm_exp',X)}if(xe){xe.a=r2(xe.a-u.q*u.c);if(xe.a<=0.009)X=X.filter(x=>x!==xe);sv('pfm_exp',X)}const bl=PY.find(x=>x.pu==key);if(bl){bl.a=r2(bl.a-u.q*u.c);if(bl.a<=0.009&&!(bl.pay||[]).length)PY=PY.filter(x=>x!==bl);sv('pfm_pay',PY)}return insR()}
  if(b.id==='usv'){const used=PBL.filter(l=>l.q||l.c),ok=used.filter(l=>+l.q>0&&+l.c>0);if(!ok.length||ok.length<used.length)return toast('Enter quantity and cost for every item');
-  const bid=Date.now(),pd=$('#udt').value||today(),sup=$('#usp').value.trim(),src=$('#upf').value,warn=[];let tot=0;quiet=1;
-  ok.forEach((l,k)=>{const p=P[l.p],v=p.v[l.s],q=+l.q,c=+l.c;v.cp=blend(v,q,c);v.st=r2((v.st||0)+q);delete v.oos;if(l.ex)v.ex=(v.ex&&v.st>q&&v.ex<l.ex)?v.ex:l.ex;UP.push({id:bid+k,bid,d:pd,sup,p:p.n,l:v.l,q,c,ex:l.ex||''});tot+=q*c;if(v.pr>0&&(v.pr-v.cp)/v.pr*100<IS.mg)warn.push(p.n+' '+v.l)});
-  if(src)X.push({id:bid+ok.length+1,d:pd,cat:'Stock purchase',n:(sup?sup+': ':'')+ok.map(l=>P[l.p].n+' '+P[l.p].v[l.s].l+' ×'+l.q).join(', '),a:r2(tot),src,pu:bid});
+  const bid=Date.now(),pd=$('#udt').value||today(),sup=$('#usp').value.trim(),src=$('#upf').value,warn=[];let tot=0;
+  const same=x=>(x.sup||'').trim().toLowerCase()===sup.toLowerCase(),deps=src==='dep'?X.filter(x=>dpBl(x)>0.001&&(!x.sup||same(x))).sort((a,b)=>(same(b)-same(a))||(a.d<b.d?-1:1)):[];
+  if(src==='dep'){const need=r2(ok.reduce((a,l)=>a+l.q*l.c,0)),have=r2(deps.reduce((a,x)=>a+dpBl(x),0));if(need>have+0.001)return toast('Deposit left for this supplier is '+N(have)+', but these goods cost '+N(need))}
+  quiet=1;
+  ok.forEach((l,k)=>{const p=P[l.p],v=p.v[l.s],q=+l.q,c=+l.c;v.cp=blend(v,q,c);v.st=r2((v.st||0)+q);delete v.oos;if(l.ex)v.ex=(v.ex&&v.st>q&&v.ex<l.ex)?v.ex:l.ex;const u={id:bid+k,bid,d:pd,sup,p:p.n,l:v.l,q,c,ex:l.ex||''};if(src==='dep'){let left=r2(q*c);u.dp=[];deps.forEach(x=>{const t=Math.min(left,dpBl(x));if(t>0){x.gr=r2((x.gr||0)+t);left=r2(left-t);u.dp.push([x.id,t])}})}UP.push(u);tot+=q*c;if(v.pr>0&&(v.pr-v.cp)/v.pr*100<IS.mg)warn.push(p.n+' '+v.l)});
+  if(src&&src!=='dep')X.push({id:bid+ok.length+1,d:pd,cat:'Stock purchase',n:(sup?sup+': ':'')+ok.map(l=>P[l.p].n+' '+P[l.p].v[l.s].l+' ×'+l.q).join(', '),a:r2(tot),src,pu:bid});
   if(!src){PY.push({id:bid+ok.length+2,d:pd,sup:sup||'Supplier not named',n:ok.map(l=>P[l.p].n+' '+P[l.p].v[l.s].l+' ×'+l.q).join(', '),a:r2(tot),pay:[],pu:bid});sv('pfm_pay',PY)}
-  sv('pfm_purch',UP);if(src)sv('pfm_exp',X);sv('pfm_prods',P);quiet=0;dirty=1;PBL=[{p:'0',s:'0',q:'',c:'',ex:''}];
-  toast(ok.length+' item'+(ok.length>1?'s':'')+' saved'+(src?' and recorded as one expense of '+N(r2(tot)):' and added to what you owe suppliers: '+N(r2(tot)))+(warn.length?'. Low margin: '+warn.join(', '):''));return insR()}
+  sv('pfm_purch',UP);if(src)sv('pfm_exp',X);if(src==='dep')window.dpR&&dpR();sv('pfm_prods',P);quiet=0;dirty=1;PBL=[{p:'0',s:'0',q:'',c:'',ex:''}];
+  toast(ok.length+' item'+(ok.length>1?'s':'')+' saved'+(src==='dep'?' and taken from your supplier deposit: '+N(r2(tot)):src?' and recorded as one expense of '+N(r2(tot)):' and added to what you owe suppliers: '+N(r2(tot)))+(warn.length?'. Low margin: '+warn.join(', '):''));return insR()}
  if(b.id==='zsv'){const ct=$('#zct').value;if(ct==='')return toast('Enter the cash you counted');const op=+$('#zop').value||0,ex=r2(op+(+$('#zex').dataset.m||0));ZC.push({id:Date.now(),d:$('#zdt').value||today(),op,ex,ct:+ct,df:r2(+ct-ex),n:$('#znt').value.trim(),w:me()});sv('pfm_cash',ZC);toast('Saved');return insR()}
  if(b.id==='rpdf')return repPdf($('#rmo').value);if(b.id==='rxl')return repXlsx($('#rmo').value)});
 
@@ -1270,7 +1281,19 @@ $('#pncp').onclick=async()=>{if(!PNT)return toast('Choose the dates first');try{
 /* ===== Supplier payables ===== */
 const pyBl=b=>r2(b.a-(b.pay||[]).reduce((x,p)=>x+p.a,0));
 const pyOw=()=>r2(PY.reduce((x,b)=>x+Math.max(0,pyBl(b)),0));
-function pyR(){if(!$('#pyv'))return;if(!$('#pyd').value)$('#pyd').value=today();
+const dpBl=x=>x.gd?Math.max(0,r2(x.a-(x.gr||0))):0,dpTot=()=>r2(X.reduce((a,x)=>a+dpBl(x),0));
+function dpR(){if(!$('#dpv'))return;if(!$('#dpd').value)$('#dpd').value=today();
+const row=(x,v)=>`<div class="sale"><div><b>${esc(x.sup||x.n||'Supplier')}</b><small>${fd(x.d)}${x.sup&&x.n?' • '+esc(x.n):''}</small>`,open=X.filter(x=>dpBl(x)>0.001);
+$('#dpv').innerHTML=`<p><b>Waiting for goods worth ${N(dpTot())}</b></p>`+open.map(x=>row(x)+`<label for="dpr${x.id}">Value of goods received (₦)</label><input id="dpr${x.id}" type="number" inputmode="decimal" min="0" step="any" value="${dpBl(x)}"><button class="ghost" data-got="${x.id}">Goods received</button> <button class="ghost" data-un="${x.id}">Unmark</button></div><b>${N(dpBl(x))}</b></div>`).join('');
+$('#dpo').innerHTML=X.filter(x=>!x.gd&&!x.pu&&/stock purchase|restock/i.test(x.cat||'')).sort((a,b)=>a.d<b.d?1:-1).slice(0,30).map(x=>row(x)+`<button class="ghost" data-mk="${x.id}">Goods not received</button></div><b>${N(x.a)}</b></div>`).join('')||'<div class="empty">No stock expenses to mark.</div>'}
+const dpSave=m=>{sv('pfm_exp',X);dpR();expR();toast(m)};
+$('#dpsv').onclick=()=>{const sup=$('#dps').value.trim(),a=+$('#dpa').value;if(!sup)return toast('Enter the supplier');if(!(a>0))return toast('Enter the amount paid');
+X.push({id:Date.now(),d:$('#dpd').value||today(),cat:'Stock purchase',n:'Deposit for goods',a:r2(a),src:$('#dpf').value,sup,gd:1});$('#dps').value=$('#dpa').value='';dpSave('Deposit saved')};
+$('#pay').addEventListener('click',e=>{const d=e.target.dataset,id=d.got||d.un||d.mk;if(!id)return;const x=X.find(y=>y.id==id);if(!x)return;
+if(d.mk){x.gd=1;delete x.gr;return dpSave('Marked as waiting for goods')}
+if(d.un){delete x.gd;delete x.gr;return dpSave('Unmarked')}
+const v=+$('#dpr'+id).value;if(!(v>0)||v>dpBl(x)+0.001)return toast('Enter an amount up to '+N(dpBl(x)));x.gr=r2((x.gr||0)+v);dpSave('Recorded. Now add the goods under Stock')});
+function pyR(){if(!$('#pyv'))return;dpR();if(!$('#pyd').value)$('#pyd').value=today();
 const sups=[...new Set(UP.map(u=>u.sup).concat(PY.map(b=>b.sup)).filter(Boolean))];$('#pysl').innerHTML=sups.map(x=>`<option value="${esc(x)}">`).join('');
 const m=today().slice(0,7),open=PY.filter(b=>pyBl(b)>0.001),pm=PY.flatMap(b=>b.pay||[]).filter(p=>p.d.slice(0,7)==m).reduce((x,p)=>x+p.a,0);
 $('#pys').innerHTML=[['You owe suppliers',pyOw(),'red'],['Bills still open',open.length,'n'],['Paid to suppliers this month',pm,'']].map(x=>`<div class="stat ${x[2]=='n'?'':x[2]}"><small>${x[0]}</small><b>${x[2]=='n'?x[1]:N(x[1])}</b></div>`).join('');
@@ -1293,7 +1316,7 @@ b.pay=(b.pay||[]).concat([{id:Date.now(),d:today(),a:r2(a),from:$('#pyq'+id).val
 let BST='';
 function bsR(){const b=balances();let sv0=0,nc=0;P.forEach(q=>q.v.forEach(v=>{if(v.st>0){if(v.cp!=null)sv0+=v.st*v.cp;else nc++}}));
 const cu=Math.max(0,S.reduce((a,s)=>a+s.t-s.pd,0)),ln=L.reduce((a,l)=>a+Math.max(0,lBl(l)),0),
-A=[['Cash at hand',b.c],['Money in the business account',b.a],['Stock in hand (at cost price)',sv0],['Customers who still owe you',cu],['Money you lent out',ln]],
+A=[['Cash at hand',b.c],['Money in the business account',b.a],['Stock in hand (at cost price)',sv0],['Customers who still owe you',cu],['Money you lent out',ln],['Paid to suppliers, goods not yet received',dpTot()]],
 own=X.filter(x=>x.src==='own'&&!x.rf).reduce((a,x)=>a+x.a,0),
 Li=[['Owed to suppliers',pyOw()],['Owed to people (funds to pay back)',fOw()],['Owed back to you (your own money used for the business)',own]],
 tA=A.reduce((a,x)=>a+x[1],0),tL=Li.reduce((a,x)=>a+x[1],0),eq=tA-tL,T=[];
